@@ -61,6 +61,8 @@ public class LimitePeticionesFilter extends OncePerRequestFilter {
                 new Regla("login", "POST", "/auth/login", login, minuto),
                 new Regla("2fa", "POST", "/auth/verificar-2fa", dosFactores, minuto),
                 new Regla("registro", "POST", "/clientes", registro, Duration.ofHours(1)),
+                // Consulta pública: límite corto para que no sirva para averiguar correos en masa.
+                new Regla("correo", "POST", "/clientes/correo-disponible", 30, Duration.ofHours(1)),
                 new Regla("recuperacion", "POST", "/auth/recuperar/", recuperacion, Duration.ofHours(1)),
                 new Regla("pin", "POST", "/cuentas/pin/", 20, Duration.ofHours(1)),
                 new Regla("catalogo", "GET", "/catalogos/", catalogo, minuto));
