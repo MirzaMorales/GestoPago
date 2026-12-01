@@ -15,6 +15,7 @@ import com.proyecto.servicios.repositorys.gestopago.ProductoRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,12 @@ public class PagoTransaccionService {
     }
 
     /** Resultado de retener el saldo. Si {@code repeticion} no es null, la operación ya se había completado y no hay nada que enviar. */
-    public record Reserva(Long transaccionId, ProductoEntity producto, String payloadJson, ResumenPago repeticion) {
+    public record Reserva(Long transaccionId, ProductoEntity producto, String payloadJson, ResumenPago repeticion,
+                          String upc) {
+        public Reserva(Long transaccionId, ProductoEntity producto, String payloadJson, ResumenPago repeticion) {
+            this(transaccionId, producto, payloadJson, repeticion, null);
+        }
+
         public boolean esRepeticion() {
             return repeticion != null;
         }
@@ -72,6 +78,9 @@ public class PagoTransaccionService {
 
     @Autowired
     private SendTxPayloadBuilder payloadBuilder;
+
+    @Autowired
+    private ApplicationEventPublisher eventos;
 
     @Value("${pagos.pin.intentos-maximos:5}")
     private int pinIntentosMaximos;
@@ -154,7 +163,7 @@ public class PagoTransaccionService {
                 .fechaEnvio(ahora)
                 .build());
 
-        return new Reserva(transaccion.getId(), producto, payload, null);
+        return new Reserva(transaccion.getId(), producto, payload, null, upc);
     }
 
     /** GestoPago aplicó el pago (sendTx 01 o confirmTx 06): se guarda su respuesta. Devuelve el saldo restante. */
@@ -183,9 +192,7 @@ public class PagoTransaccionService {
         if (transaccion.getEstatus() != EstatusTransaccion.PENDIENTE && transaccion.getEstatus() != EstatusTransaccion.EN_REVISION) {
             return;
         }
-        transaccion.setEstatus(EstatusTransaccion.EN_REVISION);
-        transaccion.setDetalle(recortar(detalle));
-        transaccionRepository.save(transaccion);
+        dejarEnRevision(transaccion, detalle);
     }
 
     /** Aplica la respuesta de confirmTx: 06 = aplicada, 70 = no aplicada, otro = sin resultado concluyente. */
@@ -204,9 +211,7 @@ public class PagoTransaccionService {
             aplicarRevertida(transaccion, "confirmTx: la transacción no fue aplicada");
             return ResultadoConciliacion.REVERTIDA;
         }
-        transaccion.setEstatus(EstatusTransaccion.EN_REVISION);
-        transaccion.setDetalle(recortar("confirmTx sin resultado concluyente (código " + codigo + ")"));
-        transaccionRepository.save(transaccion);
+        dejarEnRevision(transaccion, "confirmTx sin resultado concluyente (código " + codigo + ")");
         return ResultadoConciliacion.SIN_RESULTADO;
     }
 
@@ -223,6 +228,7 @@ public class PagoTransaccionService {
             transaccion.setDetalle(recortar(detalle));
             transaccion.setFechaResolucion(OffsetDateTime.now());
             transaccionRepository.save(transaccion);
+            avisar(transaccion);
             return ResultadoConciliacion.CONFIRMADA;
         }
         aplicarRevertida(transaccion, detalle);
@@ -238,7 +244,23 @@ public class PagoTransaccionService {
 
     // ---------- internos ----------
 
+    /** El aviso solo se envía al pasar a pendiente: conciliar varias veces sin resultado no repite el correo. */
+    private void dejarEnRevision(TransaccionPago transaccion, String detalle) {
+        boolean eraNueva = transaccion.getEstatus() == EstatusTransaccion.PENDIENTE;
+        transaccion.setEstatus(EstatusTransaccion.EN_REVISION);
+        transaccion.setDetalle(recortar(detalle));
+        transaccionRepository.save(transaccion);
+        if (eraNueva) {
+            avisar(transaccion);
+        }
+    }
+
+    private void avisar(TransaccionPago transaccion) {
+        eventos.publishEvent(new CompraActualizadaEvent(transaccion.getId()));
+    }
+
     private void aplicarConfirmada(TransaccionPago transaccion, SendTxResponse respuesta, String detalle) {
+        boolean cambia = transaccion.getEstatus() != EstatusTransaccion.EXITOSA;
         transaccion.setEstatus(EstatusTransaccion.EXITOSA);
         transaccion.setGpIdTx(respuesta.getIdTx());
         transaccion.setGpNumAutorizacion(respuesta.getNumAutorizacion());
@@ -248,6 +270,9 @@ public class PagoTransaccionService {
             transaccion.setDetalle(recortar(detalle));
         }
         transaccionRepository.save(transaccion);
+        if (cambia) {
+            avisar(transaccion);
+        }
     }
 
     /** Devuelve el monto solo si la transacción seguía sin resolver: evita reembolsos dobles. */
@@ -265,6 +290,7 @@ public class PagoTransaccionService {
         transaccion.setDetalle(recortar(detalle));
         transaccion.setFechaResolucion(OffsetDateTime.now());
         transaccionRepository.save(transaccion);
+        avisar(transaccion);
     }
 
     private TransaccionPago obtenerBloqueada(Long id) {
@@ -310,7 +336,7 @@ public class PagoTransaccionService {
             case EXITOSA -> new Reserva(previa.getId(),
                     productoRepository.findById(previa.getIdProducto()).orElse(null), null,
                     new ResumenPago(previa.getMonto(), cuenta.getSaldo(), previa.getGpIdTx(),
-                            previa.getGpNumAutorizacion(), previa.getGpComision()));
+                            previa.getGpNumAutorizacion(), previa.getGpComision()), previa.getUpc());
             case FALLIDA -> throw new PagoException(CodigoErrorPago.PAGO_PREVIO_FALLIDO);
             default -> throw new PagoException(CodigoErrorPago.PAGO_EN_PROCESO);
         };

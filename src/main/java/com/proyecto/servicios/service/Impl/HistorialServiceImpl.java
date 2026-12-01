@@ -23,6 +23,7 @@ import com.proyecto.servicios.repositorys.TransaccionPagoRepository;
 import com.proyecto.servicios.repositorys.UsuarioRepository;
 import com.proyecto.servicios.repositorys.gestopago.ProductoRepository;
 import com.proyecto.servicios.service.HistorialService;
+import com.proyecto.servicios.service.TextoComprobante;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -86,12 +87,11 @@ public class HistorialServiceImpl implements HistorialService {
 
         List<Integer> idsProducto = resultado.getContent().stream()
                 .map(TransaccionPago::getIdProducto).distinct().toList();
-        Map<Integer, String> nombres = productoRepository.findAllById(idsProducto).stream()
-                .collect(Collectors.toMap(ProductoEntity::getIdProducto, ProductoEntity::getProducto,
-                        (a, b) -> a));
+        Map<Integer, ProductoEntity> productos = productoRepository.findAllById(idsProducto).stream()
+                .collect(Collectors.toMap(ProductoEntity::getIdProducto, Function.identity(), (a, b) -> a));
 
         return PaginaResponse.<CompraResponse>builder()
-                .contenido(resultado.getContent().stream().map(t -> aCompra(t, nombres)).toList())
+                .contenido(resultado.getContent().stream().map(t -> aCompra(t, productos.get(t.getIdProducto()))).toList())
                 .pagina(resultado.getNumber())
                 .tamano(resultado.getSize())
                 .totalElementos(resultado.getTotalElements())
@@ -105,10 +105,7 @@ public class HistorialServiceImpl implements HistorialService {
         Long clienteId = clienteIdDe(correoUsuario);
         TransaccionPago t = transaccionRepository.findByIdAndCuentaClienteId(idTransaccion, clienteId)
                 .orElseThrow(() -> new CompraNoEncontradaException(idTransaccion));
-        Map<Integer, String> nombres = productoRepository.findById(t.getIdProducto())
-                .map(p -> Map.of(p.getIdProducto(), p.getProducto()))
-                .orElse(Map.of());
-        return aCompra(t, nombres);
+        return aCompra(t, productoRepository.findById(t.getIdProducto()).orElse(null));
     }
 
     @Override
@@ -134,13 +131,15 @@ public class HistorialServiceImpl implements HistorialService {
                 .orElseThrow(() -> new ValidacionNegocioException("El usuario no tiene un cliente asociado"));
     }
 
-    private CompraResponse aCompra(TransaccionPago t, Map<Integer, String> nombres) {
+    private CompraResponse aCompra(TransaccionPago t, ProductoEntity producto) {
         return CompraResponse.builder()
                 .idTransaccion(t.getId())
                 .fecha(t.getFechaResolucion() != null ? t.getFechaResolucion() : t.getFechaCreacion())
                 .idProducto(t.getIdProducto())
                 .idServicio(t.getIdServicio())
-                .producto(nombres.getOrDefault(t.getIdProducto(), "Producto " + t.getIdProducto()))
+                .producto(producto != null ? producto.getProducto() : "Producto " + t.getIdProducto())
+                .upc(t.getUpc())
+                .leyenda(producto != null ? TextoComprobante.limpiar(producto.getLegend()) : null)
                 .referencia(t.getTelefonoReferencia())
                 .monto(t.getMonto())
                 .comision(t.getGpComision())
@@ -168,21 +167,27 @@ public class HistorialServiceImpl implements HistorialService {
 
     private static final Pattern CODIGO_PROVEEDOR = Pattern.compile("código (\\d{1,4})");
 
+    /** Código de GestoPago guardado en el detalle interno, o null. */
+    public static String codigoProveedor(TransaccionPago t) {
+        Matcher m = CODIGO_PROVEEDOR.matcher(t.getDetalle() == null ? "" : t.getDetalle());
+        return m.find() ? m.group(1) : null;
+    }
+
     /** Explicación para el cliente; el detalle interno solo se usa para extraer el código de GestoPago. */
-    static String motivo(TransaccionPago t) {
+    public static String motivo(TransaccionPago t) {
         return switch (t.getEstatus()) {
             case EXITOSA -> null;
             case PENDIENTE, EN_REVISION -> "GestoPago aún no confirma el resultado; el importe está retenido hasta confirmarlo";
             case FALLIDA -> {
-                Matcher m = CODIGO_PROVEEDOR.matcher(t.getDetalle() == null ? "" : t.getDetalle());
-                yield m.find()
-                        ? "GestoPago rechazó la compra (código " + m.group(1) + "). No se hizo ningún cargo"
+                String codigo = codigoProveedor(t);
+                yield codigo != null
+                        ? "GestoPago rechazó la compra (código " + codigo + "). No se hizo ningún cargo"
                         : "La compra no se realizó. No se hizo ningún cargo";
             }
         };
     }
 
-    static String enmascarar(String numeroCuenta) {
+    public static String enmascarar(String numeroCuenta) {
         if (numeroCuenta == null || numeroCuenta.length() <= 4) {
             return numeroCuenta;
         }

@@ -24,7 +24,6 @@ ResultadoCompra _rechazo() => ResultadoCompra.desdeError(ApiException(422, 'Gest
       'estadoCompra': 'RECHAZADA',
       'idTransaccion': '2',
       'codigoProveedor': '55',
-      'mensajeProveedor': 'Origen Valido',
     }));
 
 ResultadoCompra _exito() => ResultadoCompra.exitosa(ResultadoPago.fromJson({

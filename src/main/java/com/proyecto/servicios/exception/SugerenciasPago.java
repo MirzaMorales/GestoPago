@@ -31,12 +31,14 @@ public final class SugerenciasPago {
         };
     }
 
-    /** Códigos documentados por GestoPago en sus ejemplos; el resto se explica con el mensaje del propio proveedor. */
+    /** Explicación propia para cada código; el texto del proveedor no se muestra porque trae datos técnicos. */
     private static String porCodigoProveedor(String codigo) {
         String c = codigo == null ? "" : codigo.replaceFirst("^0+(?=\\d)", "");
         return switch (c) {
             case "2" -> "GestoPago no pudo procesar la operación con esos datos o sin saldo disponible del comercio. "
                     + "Revisa la referencia o inténtalo más tarde.";
+            case "55" -> "GestoPago no autorizó al comercio para esta operación. No es un problema de tus datos; "
+                    + "comunícate con soporte indicando el folio.";
             case "6" -> "Esta operación ya se había aplicado. No es posible pagar la misma factura dos veces.";
             case "70" -> "GestoPago no aplicó la operación. Puedes intentarlo de nuevo.";
             case "100", "101" -> "Los códigos promocionales no son válidos o no cubren el importe.";
@@ -45,19 +47,4 @@ public final class SugerenciasPago {
         };
     }
 
-    /** Quita etiquetas, caracteres de control y espacios repetidos del texto del proveedor y limita su longitud. */
-    public static String sanear(String texto) {
-        if (texto == null) {
-            return null;
-        }
-        String limpio = texto
-                .replaceAll("<[^>]*>", " ")
-                .replaceAll("[\\p{Cntrl}<>{}\\uFFFD]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
-        if (limpio.isEmpty()) {
-            return null;
-        }
-        return limpio.length() > 200 ? limpio.substring(0, 200).trim() + "…" : limpio;
-    }
 }

@@ -74,7 +74,9 @@ import static org.mockito.Mockito.*;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PagoServiceImpl.class, PagoTransaccionService.class, ConciliacionServiceImpl.class, TxLogService.class,
-        ReglasMontoPago.class, SendTxPayloadBuilder.class, PagoFlujoIntegrationTest.Config.class})
+        ReglasMontoPago.class, SendTxPayloadBuilder.class, PagoFlujoIntegrationTest.Config.class,
+        com.proyecto.servicios.service.correo.ComprobanteService.class,
+        com.proyecto.servicios.service.correo.NotificadorCompra.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PagoFlujoIntegrationTest {
 
@@ -93,6 +95,9 @@ class PagoFlujoIntegrationTest {
 
     @MockBean
     private GestoPagoTxService gestoPago;
+
+    @MockBean
+    private com.proyecto.servicios.service.correo.CorreoCompraSender correoCompra;
 
     @Autowired
     private PagoService pagoService;
@@ -196,6 +201,62 @@ class PagoFlujoIntegrationTest {
     private void envejecerEnvio(TransaccionPago t, long minutos) {
         t.setFechaEnvio(OffsetDateTime.now().minusMinutes(minutos));
         transaccionRepository.save(t);
+    }
+
+    // ---------- correo ----------
+
+    private com.proyecto.servicios.service.correo.ComprobanteCompra correoEnviado() {
+        var captor = org.mockito.ArgumentCaptor.forClass(com.proyecto.servicios.service.correo.ComprobanteCompra.class);
+        verify(correoCompra, timeout(5000)).enviar(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    void cadaCompraExitosaMandaUnCorreoYRepetirlaNoLoDuplica() throws Exception {
+        reset(correoCompra);
+        when(gestoPago.enviarTx(anyString())).thenReturn(respuestaGp(1));
+        String llave = llave();
+
+        PagoServicioResponse r = pagoService.pagarServicio(recarga("1234", "100.00"), llave);
+        var correo = correoEnviado();
+        pagoService.pagarServicio(recarga("1234", "100.00"), llave);
+
+        assertEquals(com.proyecto.servicios.model.EstadoCompra.EXITOSA, correo.estado());
+        assertTrue(correo.destinatario().endsWith("@example.test"));
+        assertEquals(r.getUpc(), correo.upc());
+        assertEquals(14, correo.upc().length());
+        assertEquals("Telcel $100", correo.producto());
+        Thread.sleep(500);
+        verify(correoCompra, times(1)).enviar(any());
+    }
+
+    @Test
+    void unaCompraRechazadaTambienMandaCorreoSinDatosDelProveedor() {
+        reset(correoCompra);
+        when(gestoPago.enviarTx(anyString())).thenReturn(SendTxResponse.builder().codigo(55)
+                .leyenda("IP=74.220.49.18 isValid=false").respuestaCruda("<RESPONSE/>").build());
+
+        PagoException ex = assertThrows(PagoException.class,
+                () -> pagoService.pagarServicio(recarga("1234", "100.00"), llave()));
+        var correo = correoEnviado();
+
+        assertEquals(com.proyecto.servicios.model.EstadoCompra.RECHAZADA, correo.estado());
+        assertEquals(ex.getUpc(), correo.upc());
+        assertFalse(correo.toString().contains("74.220.49.18"));
+        assertTrue(correo.motivo().contains("código 55"));
+    }
+
+    @Test
+    void siElCorreoFallaLaCompraNoSeAfecta() {
+        reset(correoCompra);
+        doThrow(new IllegalStateException("sin SMTP")).when(correoCompra).enviar(any());
+        when(gestoPago.enviarTx(anyString())).thenReturn(respuestaGp(1));
+
+        PagoServicioResponse r = pagoService.pagarServicio(recarga("1234", "100.00"), llave());
+
+        correoEnviado();
+        assertEquals(new BigDecimal("400.00"), r.getSaldoRestante());
+        assertEquals(EstatusTransaccion.EXITOSA, ultimaTransaccion().getEstatus());
     }
 
     // ---------- flujo principal ----------

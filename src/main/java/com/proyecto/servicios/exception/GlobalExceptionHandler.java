@@ -134,8 +134,11 @@ public class GlobalExceptionHandler {
         if (ex.getCodigoProveedor() != null) {
             detalles.put("codigoProveedor", ex.getCodigoProveedor());
         }
-        if (ex.getMensajeProveedor() != null) {
-            detalles.put("mensajeProveedor", ex.getMensajeProveedor());
+        if (ex.getUpc() != null) {
+            detalles.put("upc", ex.getUpc());
+        }
+        if (ex.getLeyenda() != null) {
+            detalles.put("leyenda", ex.getLeyenda());
         }
         if (error.estadoCompra() != null) {
             detalles.put("sugerencia", SugerenciasPago.para(error, ex.getCodigoProveedor()));

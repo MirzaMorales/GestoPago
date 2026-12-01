@@ -219,8 +219,10 @@ class ResultadoPago {
     required this.fecha,
     required this.pinProducto,
     required this.leyenda,
+    this.upc = '',
   });
 
+  final String upc;
   final int? idTransaccion;
   final double? monto;
   final double? saldoRestante;
@@ -245,6 +247,7 @@ class ResultadoPago {
         fecha: _str(j['fecha']),
         pinProducto: _str(j['pinProducto']),
         leyenda: _str(j['leyenda']),
+        upc: _str(j['upc']),
       );
 }
 
@@ -265,8 +268,13 @@ class Compra {
     required this.idServicio,
     required this.estadoCompra,
     required this.motivo,
+    this.upc = '',
+    this.leyenda = '',
   });
 
+  /// Código único de la operación y leyenda del producto.
+  final String upc;
+  final String leyenda;
   final int idTransaccion;
   final DateTime? fecha;
   final int? idProducto;
@@ -301,6 +309,8 @@ class Compra {
         estatus: _str(j['estatus']),
         estadoCompra: j['estadoCompra'] == null ? EstadoCompra.exitosa : estadoCompraDe(_str(j['estadoCompra'])),
         motivo: _str(j['motivo']),
+        upc: _str(j['upc']),
+        leyenda: _str(j['leyenda']),
       );
 }
 
