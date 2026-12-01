@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Ana'), findsOneWidget);
   });
 
-  testWidgets('registro: los 4 pasos van en orden y el último reúne empleo y acceso', (tester) async {
+  testWidgets('registro: los 4 pasos van en orden y los datos de empleo van con el contacto', (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 1800));
     final rutas = <String>[];
     final servidor = MockClient((req) async {
@@ -153,21 +153,27 @@ void main() {
     await continuar();
 
     expect(find.text('Paso 3 de 4 · Contacto'), findsOneWidget);
-    expect(find.text('Empresa'), findsNothing);
-    await escribir({'Correo electrónico': 'ana@example.com', 'Teléfono móvil': '5512345678'});
-    await continuar();
-
-    expect(find.text('Paso 4 de 4 · Empleo y acceso'), findsOneWidget);
     expect(campo('Empresa'), findsOneWidget);
     expect(campo('Ingreso mensual'), findsOneWidget);
-    expect(campo('Contraseña'), findsOneWidget);
+    expect(campo('Contraseña'), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+    await escribir({'Correo electrónico': 'ana@example.com', 'Teléfono móvil': '5512345678'});
     await tester.enterText(campo('Empresa'), 'AC');
     await tester.pumpAndSettle();
     expect(find.text('La empresa debe tener al menos 3 caracteres'), findsOneWidget);
     expect(find.text('Este dato es obligatorio'), findsNothing);
     expect(find.text('Elige una ocupación de la lista'), findsNothing);
-    expect(find.text('La contraseña no cumple las reglas'), findsNothing);
+
+    await escribir({'Empresa': 'ACME', 'Ingreso mensual': '15000'});
+    await tester.tap(find.widgetWithText(DropdownMenu<String>, 'Ocupación'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comerciante').last);
+    await tester.pumpAndSettle();
+    await continuar();
+
+    expect(find.text('Paso 4 de 4 · Acceso'), findsOneWidget);
+    expect(campo('Contraseña'), findsOneWidget);
+    expect(campo('Empresa'), findsNothing);
     expect(rutas.where((r) => r == '/catalogos/ocupaciones'), hasLength(1));
   });
 

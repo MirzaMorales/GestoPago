@@ -5,6 +5,12 @@ const _semilla = Color(0xFF0F766E); // verde azulado
 
 ThemeData construirTema(Brightness brillo) {
   final esquema = ColorScheme.fromSeed(seedColor: _semilla, brightness: brillo);
+  final campos = InputDecorationTheme(
+    filled: true,
+    fillColor: esquema.surfaceContainerLowest,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  );
   return ThemeData(
     useMaterial3: true,
     colorScheme: esquema,
@@ -26,12 +32,9 @@ ThemeData construirTema(Brightness brillo) {
       ),
       margin: EdgeInsets.zero,
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: esquema.surfaceContainerLowest,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    ),
+    inputDecorationTheme: campos,
+    // Las listas con buscador (ocupación, colonia) no heredan el estilo de los campos: se les indica aquí.
+    dropdownMenuTheme: DropdownMenuThemeData(inputDecorationTheme: campos),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 52),
