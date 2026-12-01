@@ -55,10 +55,25 @@ class GestoPagoApi {
       .map(Colonia.fromJson)
       .toList();
 
-  Future<List<Ocupacion>> ocupaciones() async => _lista(await client.get('/catalogos/ocupaciones'))
-      .whereType<Map<String, dynamic>>()
-      .map(Ocupacion.fromJson)
-      .toList();
+  Future<List<Ocupacion>>? _ocupaciones;
+
+  /// El catálogo casi no cambia: se pide una sola vez y se reutiliza (incluso mientras sigue en camino).
+  /// Si falla o llega vacío no se guarda, para que el siguiente intento vuelva a consultarlo.
+  Future<List<Ocupacion>> ocupaciones() => _ocupaciones ??= _pedirOcupaciones();
+
+  Future<List<Ocupacion>> _pedirOcupaciones() async {
+    var guardar = false;
+    try {
+      final lista = _lista(await client.get('/catalogos/ocupaciones'))
+          .whereType<Map<String, dynamic>>()
+          .map(Ocupacion.fromJson)
+          .toList();
+      guardar = lista.isNotEmpty;
+      return lista;
+    } finally {
+      if (!guardar) _ocupaciones = null;
+    }
+  }
 
   Future<List<String>> estados() async =>
       _lista(await client.get('/catalogos/estados')).map((e) => '$e').toList();

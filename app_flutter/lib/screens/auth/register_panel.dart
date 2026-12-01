@@ -46,14 +46,18 @@ const _pasos = [
   _Paso('Datos personales', Iconos.badge_outlined,
       ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'fechaNacimiento', 'sexo',
        'estadoCivil', 'nacionalidad', 'curp', 'rfc']),
-  _Paso('Contacto', Iconos.contact_mail_outlined,
-      ['correo', 'telefonoMovil', 'telefonoAlternativo', 'ocupacion', 'empresa', 'ingresoMensual']),
   _Paso('Domicilio', Iconos.home_outlined,
       ['domicilio', 'domicilio.calle', 'domicilio.numeroExterior', 'domicilio.numeroInterior',
        'domicilio.colonia', 'domicilio.municipio', 'domicilio.estado', 'domicilio.codigoPostal',
        'domicilio.pais']),
-  _Paso('Acceso', Iconos.lock_outline, ['password', 'aceptaTerminos', 'versionTerminos']),
+  _Paso('Contacto', Iconos.contact_mail_outlined, ['correo', 'telefonoMovil', 'telefonoAlternativo']),
+  _Paso('Empleo y acceso', Iconos.work_outline,
+      ['ocupacion', 'empresa', 'ingresoMensual', 'password', 'aceptaTerminos', 'versionTerminos']),
 ];
+
+/// Cada campo se valida por separado, a partir de que el usuario lo toca. Si se activa en el Form completo,
+/// escribir en uno solo marca en rojo todos los demás.
+const _alEscribir = AutovalidateMode.onUserInteraction;
 
 class _RegisterPanelState extends State<RegisterPanel> {
   int _paso = 0;
@@ -95,6 +99,14 @@ class _RegisterPanelState extends State<RegisterPanel> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Se adelanta la consulta para que la lista ya esté al llegar al último paso.
+    // Si falla, el selector muestra el error y permite reintentar.
+    widget.session.api.ocupaciones().ignore();
   }
 
   // ---------- Navegación ----------
@@ -229,6 +241,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
         key: _llave(campo),
+        autovalidateMode: _alEscribir,
         controller: _ctl(campo, inicial),
         keyboardType: teclado,
         // Por defecto, solo texto seguro (sin HTML ni caracteres de control).
@@ -262,6 +275,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<String>(
+        autovalidateMode: _alEscribir,
         initialValue: valor,
         isExpanded: true,
         decoration: InputDecoration(
@@ -329,6 +343,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: TextFormField(
+            autovalidateMode: _alEscribir,
             controller: _ctl('fechaNacimiento'),
             readOnly: true,
             onTap: _elegirFecha,
@@ -408,7 +423,11 @@ class _RegisterPanelState extends State<RegisterPanel> {
               formato: [FilteringTextInputFormatter.digitsOnly],
               validar: validarTelefono),
         ]),
+      ];
+
+  List<Widget> _pasoEmpleo() => [
         FormField<String>(
+          autovalidateMode: _alEscribir,
           initialValue: _ocupacion,
           validator: (_) => _ocupacion == null ? 'Elige una ocupación de la lista' : null,
           builder: (campo) => Padding(
@@ -453,6 +472,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
 
   List<Widget> _pasoDomicilio() => [
         FormField<Colonia>(
+          autovalidateMode: _alEscribir,
           initialValue: _colonia,
           validator: (_) => _colonia == null ? 'Elige tu colonia del catálogo' : null,
           builder: (campo) => SelectorDomicilio(
@@ -497,6 +517,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextFormField(
+          autovalidateMode: _alEscribir,
           controller: _ctl('password'),
           maxLength: FiltrosEntrada.maxPassword,
           inputFormatters: [FiltrosEntrada.sinControl],
@@ -522,6 +543,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextFormField(
+          autovalidateMode: _alEscribir,
           controller: _ctl('confirmacion'),
           maxLength: FiltrosEntrada.maxPassword,
           inputFormatters: [FiltrosEntrada.sinControl],
@@ -572,6 +594,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
       ),
       const SizedBox(height: 12),
       FormField<bool>(
+        autovalidateMode: _alEscribir,
         initialValue: _aceptaTerminos,
         validator: (_) => _aceptaTerminos ? null : 'Para crear tu cuenta debes aceptar ambos documentos',
         builder: (campo) => Column(
@@ -626,9 +649,9 @@ class _RegisterPanelState extends State<RegisterPanel> {
     final ultimo = _paso == _pasos.length - 1;
     final contenido = switch (_paso) {
       0 => _pasoPersonal(),
-      1 => _pasoContacto(),
-      2 => _pasoDomicilio(),
-      _ => _pasoAcceso(t),
+      1 => _pasoDomicilio(),
+      2 => _pasoContacto(),
+      _ => [..._pasoEmpleo(), ..._pasoAcceso(t)],
     };
 
     return Column(
@@ -656,8 +679,6 @@ class _RegisterPanelState extends State<RegisterPanel> {
         AutofillGroup(
           child: Form(
             key: _forms[_paso],
-            // Validación en tiempo real: el error aparece al escribir, no hasta enviar.
-            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(children: contenido),
           ),
         ),

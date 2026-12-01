@@ -8,6 +8,8 @@ import 'package:gestopago_app/api/models.dart';
 import 'package:gestopago_app/screens/admin/clientes_admin_screen.dart';
 import 'package:gestopago_app/screens/admin/pendientes_admin_screen.dart';
 import 'package:gestopago_app/screens/auth/auth_common.dart';
+import 'package:gestopago_app/screens/editar_datos_screen.dart';
+import 'package:gestopago_app/screens/product_screen.dart';
 import 'package:gestopago_app/state/session.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -102,6 +104,11 @@ void main() {
     await tester.pump();
     expect(find.text('La contraseña no cumple las reglas'), findsOneWidget); // validación en tiempo real
 
+    await tester.enterText(find.widgetWithText(TextFormField, 'Código'), '12');
+    await tester.pump();
+    expect(find.text('El código tiene 6 dígitos'), findsOneWidget);
+    expect(find.text('Las contraseñas no coinciden'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Código'), '123456');
     await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña nueva'), 'Nueva#Clave9');
     await tester.enterText(find.widgetWithText(TextFormField, 'Confirma la contraseña nueva'), 'Nueva#Clave9');
     await tester.tap(find.text('Guardar contraseña'));
@@ -125,6 +132,80 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'CURP'), 'ABC');
     await tester.pump();
     expect(find.text('La CURP tiene 18 caracteres (faltan 15)'), findsOneWidget);
+  });
+
+  testWidgets('registro: solo se marca el campo que se está llenando', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
+    await tester.pumpWidget(_app(Scaffold(body: SingleChildScrollView(
+        child: FlujoAuth(session: _sesion(), inicial: ModoAuth.registro)))));
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nombre'), 'm');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escribe al menos 3 letras'), findsOneWidget);
+    expect(find.text('Este dato es obligatorio'), findsNothing);
+    expect(find.text('Selecciona tu fecha de nacimiento'), findsNothing);
+    expect(find.text('Selecciona una opción'), findsNothing);
+  });
+
+  testWidgets('login: escribir el correo no marca la contraseña', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1400));
+    await tester.pumpWidget(_app(Scaffold(body: SingleChildScrollView(
+        child: FlujoAuth(session: _sesion(), inicial: ModoAuth.login)))));
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Correo electrónico'), 'ana');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Al correo le falta el @'), findsOneWidget);
+    expect(find.text('Escribe tu contraseña'), findsNothing);
+  });
+
+  testWidgets('editar datos: solo se marca el campo que se está cambiando', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 2400));
+    final s = _sesion();
+    await s.iniciar(Usuario(token: 't', correo: 'ana@example.com', usuarioId: 1, clienteId: 10, rol: 'CLIENTE'));
+    await tester.pumpWidget(_app(EditarDatosScreen(session: s)));
+    await tester.pumpAndSettle();
+
+    // El cliente de prueba no tiene estado civil: no debe marcarse por escribir en otro campo.
+    await tester.enterText(find.widgetWithText(TextFormField, 'Empresa'), 'AC');
+    await tester.pumpAndSettle();
+
+    expect(find.text('La empresa debe tener al menos 3 caracteres'), findsOneWidget);
+    expect(find.text('Selecciona una opción'), findsNothing);
+  });
+
+  testWidgets('pago: escribir la referencia no marca el importe', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    final s = _sesion();
+    await s.iniciar(Usuario(token: 't', correo: 'ana@example.com', usuarioId: 1, clienteId: 10, rol: 'CLIENTE'));
+    final recibo = Producto.fromJson({'idProducto': 1, 'producto': 'Recibo', 'servicio': 'Luz', 'tipoFront': 2});
+    await tester.pumpWidget(_app(ProductScreen(session: s, producto: recibo)));
+    await tester.pumpAndSettle();
+
+    final referencia = find.widgetWithText(TextFormField, 'Número de referencia o contrato');
+    await tester.enterText(referencia, 'A1');
+    await tester.enterText(referencia, '');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escribe la referencia del recibo'), findsOneWidget);
+    expect(find.text('Escribe un importe mayor a cero'), findsNothing);
+  });
+
+  test('el catálogo de ocupaciones se pide una sola vez y se reintenta si falla', () async {
+    var peticiones = 0;
+    final s = Session(client: ApiClient(httpClient: MockClient((req) async {
+      peticiones++;
+      if (peticiones == 1) return _json({'mensaje': 'Sin servicio'}, 503);
+      return _json({'datos': [{'nombre': 'Comerciante', 'grupo': 'Comercio'}]});
+    })));
+
+    await expectLater(s.api.ocupaciones(), throwsA(isA<ApiException>()));
+    final juntas = await Future.wait([s.api.ocupaciones(), s.api.ocupaciones()]);
+    await s.api.ocupaciones();
+
+    expect(juntas.first.single.nombre, 'Comerciante');
+    expect(peticiones, 2);
   });
 
   testWidgets('ADMIN abona saldo con tope y confirmación', (tester) async {

@@ -170,7 +170,6 @@ class _FormularioState extends State<_Formulario> {
         maxWidth: 760,
         child: Form(
           key: _form,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -203,6 +202,7 @@ class _FormularioState extends State<_Formulario> {
               const SizedBox(height: 12),
               fila([
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _movil,
                   keyboardType: TextInputType.phone,
                   maxLength: 10,
@@ -211,6 +211,7 @@ class _FormularioState extends State<_Formulario> {
                   validator: (v) => validarTelefono((v ?? '').trim()),
                 ),
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _alterno,
                   keyboardType: TextInputType.phone,
                   maxLength: 10,
@@ -221,6 +222,7 @@ class _FormularioState extends State<_Formulario> {
               ]),
               separador,
               DropdownButtonFormField<String>(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 initialValue: _estadoCivil,
                 decoration: _deco('estadoCivil', 'Estado civil', icono: Iconos.favorite_border),
                 items: [
@@ -232,6 +234,7 @@ class _FormularioState extends State<_Formulario> {
               ),
               separador,
               FormField<String>(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 initialValue: _ocupacion,
                 validator: (_) => _ocupacion == null ? 'Elige una ocupación de la lista' : null,
                 builder: (campo) => SelectorOcupacion(
@@ -249,6 +252,7 @@ class _FormularioState extends State<_Formulario> {
               ),
               separador,
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _empresa,
                 maxLength: 100,
                 inputFormatters: [FiltrosEntrada.textoLibre],
@@ -257,6 +261,7 @@ class _FormularioState extends State<_Formulario> {
               ),
               separador,
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _ingreso,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,13}\.?\d{0,2}'))],
@@ -267,6 +272,7 @@ class _FormularioState extends State<_Formulario> {
               Text('Domicilio', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 12),
               FormField<Colonia>(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 initialValue: _colonia,
                 validator: (_) => _colonia == null ? 'Elige tu colonia del catálogo' : null,
                 builder: (campo) => SelectorDomicilio(
@@ -284,6 +290,7 @@ class _FormularioState extends State<_Formulario> {
               ),
               separador,
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _calle,
                 maxLength: maxCalle,
                 inputFormatters: [FiltrosEntrada.textoLibre],
@@ -293,6 +300,7 @@ class _FormularioState extends State<_Formulario> {
               separador,
               fila([
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _exterior,
                   maxLength: 20,
                   inputFormatters: [FiltrosEntrada.textoLibre],
@@ -300,6 +308,7 @@ class _FormularioState extends State<_Formulario> {
                   validator: (v) => validarNumeroExterior((v ?? '').trim()),
                 ),
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _interior,
                   maxLength: 20,
                   inputFormatters: [FiltrosEntrada.textoLibre],

@@ -110,7 +110,6 @@ class _RecuperarPanelState extends State<RecuperarPanel> {
   Widget _pasoCorreo() {
     return Form(
       key: _formCorreo,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         key: const ValueKey('correo'),
         mainAxisSize: MainAxisSize.min,
@@ -122,6 +121,7 @@ class _RecuperarPanelState extends State<RecuperarPanel> {
           ),
           const SizedBox(height: 24),
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _correo,
             autofocus: true,
             keyboardType: TextInputType.emailAddress,
@@ -147,7 +147,6 @@ class _RecuperarPanelState extends State<RecuperarPanel> {
     final expirado = _restante <= 0;
     return Form(
       key: _formNueva,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         key: const ValueKey('nueva'),
         mainAxisSize: MainAxisSize.min,
@@ -173,6 +172,7 @@ class _RecuperarPanelState extends State<RecuperarPanel> {
           ),
           const SizedBox(height: 20),
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _codigo,
             keyboardType: TextInputType.number,
             maxLength: 6,
@@ -190,6 +190,7 @@ class _RecuperarPanelState extends State<RecuperarPanel> {
           ),
           const SizedBox(height: 14),
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _nueva,
             obscureText: _ocultar,
             maxLength: FiltrosEntrada.maxPassword,
@@ -212,6 +213,7 @@ class _RecuperarPanelState extends State<RecuperarPanel> {
           ReglasContrasena(valor: _nueva.text),
           const SizedBox(height: 14),
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _confirma,
             obscureText: _ocultar,
             maxLength: FiltrosEntrada.maxPassword,
