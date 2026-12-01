@@ -37,4 +37,8 @@ public class CompraResponse {
     private EstadoCompra estadoCompra;
     /** Explicación para el cliente cuando la compra no fue exitosa (sin datos internos). */
     private String motivo;
+    /** Código único de la operación (UPC) enviado a GestoPago. */
+    private String upc;
+    /** Leyenda del producto (aclaraciones y condiciones). */
+    private String leyenda;
 }

@@ -57,6 +57,9 @@ class PagoTransaccionServiceTest {
     @Mock
     private SendTxPayloadBuilder payloadBuilder;
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventos;
+
     @InjectMocks
     private PagoTransaccionService service;
 

@@ -19,8 +19,9 @@ class ResultadoCompra {
     this.codigoError,
     this.error,
     this.codigoProveedor,
-    this.mensajeProveedor,
     this.sugerencia,
+    this.upc,
+    this.leyenda,
     DateTime? fecha,
   }) : fecha = fecha ?? DateTime.now();
 
@@ -29,6 +30,8 @@ class ResultadoCompra {
         'Tu compra se realizó correctamente.',
         pago: pago,
         idTransaccion: pago.idTransaccion,
+        upc: pago.upc.isEmpty ? null : pago.upc,
+        leyenda: pago.leyenda.isEmpty ? null : pago.leyenda,
       );
 
   factory ResultadoCompra.desdeError(ApiException e) {
@@ -54,8 +57,9 @@ class ResultadoCompra {
       codigoError: valor('codigo') ?? (e.sinConexion ? null : '${e.status}'),
       error: valor('error'),
       codigoProveedor: valor('codigoProveedor'),
-      mensajeProveedor: valor('mensajeProveedor'),
       sugerencia: valor('sugerencia'),
+      upc: valor('upc'),
+      leyenda: valor('leyenda'),
     );
   }
 
@@ -69,9 +73,12 @@ class ResultadoCompra {
   final String? codigoError;
   final String? error;
 
-  /// Código y mensaje que devolvió GestoPago, cuando el rechazo viene del proveedor.
+  /// Código que devolvió GestoPago, cuando el rechazo viene del proveedor. Su texto no se muestra: es técnico.
   final String? codigoProveedor;
-  final String? mensajeProveedor;
+
+  /// Código único de la operación y leyenda del producto.
+  final String? upc;
+  final String? leyenda;
 
   /// Qué puede hacer el cliente (lo calcula el servidor para que web y móvil digan lo mismo).
   final String? sugerencia;
@@ -185,8 +192,8 @@ class _PurchaseResultScreenState extends State<PurchaseResultScreen> {
       if (widget.cuenta != null) 'Cuenta: ${widget.cuenta}',
       'Fecha: ${fechaHora(r.fecha)}',
       if (r.idTransaccion != null) 'Folio: ${r.idTransaccion}',
+      if (r.upc != null) 'UPC: ${r.upc}',
       if (r.codigoProveedor != null) 'Código GestoPago: ${r.codigoProveedor}',
-      if (r.mensajeProveedor != null) 'Mensaje GestoPago: ${r.mensajeProveedor}',
       if (r.codigoError != null) 'Código de error: ${r.codigoError}${r.error != null ? ' (${r.error})' : ''}',
     ];
     await Clipboard.setData(ClipboardData(text: lineas.join('\n')));
@@ -367,6 +374,8 @@ class _Comprobante extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final pago = resultado.pago;
+    // Si la compra no llegó a registrarse (PIN, saldo…) igual se muestra la leyenda del catálogo.
+    final leyenda = resultado.leyenda ?? producto.legend;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -392,21 +401,25 @@ class _Comprobante extends StatelessWidget {
               FilaDato('Autorización', pago.numAutorizacion),
               FilaDato('ID GestoPago', pago.idTxGestoPago),
               FilaDato('Folio', '${pago.idTransaccion ?? ''}'),
+              if (resultado.upc != null) FilaDato('UPC', resultado.upc!),
               if (pago.fecha.isNotEmpty) FilaDato('Fecha', pago.fecha),
               FilaDato('Saldo restante', dinero(pago.saldoRestante)),
               if (pago.pinProducto.isNotEmpty)
                 FilaDato('Código de la tarjeta', pago.pinProducto, destacado: true),
-              if (pago.leyenda.isNotEmpty) ...[
-                const Divider(height: 24),
-                Text(pago.leyenda, style: t.textTheme.bodySmall),
-              ],
             ] else ...[
               if (referencia != null && referencia!.isNotEmpty)
                 FilaDato(producto.montoLibre ? 'Referencia' : 'Teléfono', referencia!),
               if (cuenta != null) FilaDato('Cuenta', cuenta!),
               FilaDato('Fecha y hora', fechaHora(resultado.fecha)),
               if (resultado.idTransaccion != null) FilaDato('Folio', '${resultado.idTransaccion}'),
+              if (resultado.upc != null) FilaDato('UPC', resultado.upc!),
               FilaDato('Cargo a tu cuenta', cargo),
+            ],
+            if (leyenda.isNotEmpty) ...[
+              const Divider(height: 24),
+              Text('Leyenda', style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(leyenda, style: t.textTheme.bodySmall),
             ],
           ],
         ),
@@ -549,7 +562,8 @@ class _DetalleError extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final r = resultado;
-    final motivo = r.mensajeProveedor ?? r.detalle;
+    // Con código de GestoPago el detalle solo lo repetiría; en errores de datos sí explica qué corregir.
+    final motivo = r.codigoProveedor == null ? r.detalle : null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),

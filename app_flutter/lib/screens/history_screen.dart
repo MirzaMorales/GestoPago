@@ -480,7 +480,9 @@ class _DetalleCompraState extends State<_DetalleCompra> {
       'Fecha: ${fechaHora(c.fecha)}',
       'Referencia: ${c.referencia}',
       'Folio: ${c.idTransaccion}',
+      if (c.upc.isNotEmpty) 'UPC: ${c.upc}',
       if (c.numAutorizacion.isNotEmpty) 'Autorización: ${c.numAutorizacion}',
+      if (c.leyenda.isNotEmpty) c.leyenda,
     ].join('\n');
   }
 
@@ -608,9 +610,17 @@ class _DetalleCompraState extends State<_DetalleCompra> {
                 FilaDato('Cuenta', _cuentaCorta(c.cuenta)),
                 const Divider(height: 24),
                 FilaDato('Folio', '${c.idTransaccion}'),
+                if (c.upc.isNotEmpty) FilaDato('UPC', c.upc),
                 if (exitosa) ...[
                   FilaDato('Autorización', c.numAutorizacion),
                   FilaDato('ID GestoPago', c.idTxGestoPago),
+                ],
+                if (c.leyenda.isNotEmpty) ...[
+                  const Divider(height: 24),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(c.leyenda, style: t.textTheme.bodySmall),
+                  ),
                 ],
               ],
             ),

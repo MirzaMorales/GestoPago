@@ -106,7 +106,7 @@ class PagoServiceTest {
     }
 
     @Test
-    void pagarServicio_gestoPagoRechaza_devuelveElSaldoEInformaCodigoMensajeYFolio() {
+    void pagarServicio_gestoPagoRechaza_devuelveElSaldoEInformaCodigoYFolio() {
         when(gestoPagoTxService.enviarTx(PAYLOAD)).thenReturn(respuesta(55));
 
         PagoException ex = pagarYCapturar();
@@ -114,24 +114,23 @@ class PagoServiceTest {
         assertEquals(CodigoErrorPago.GESTOPAGO_RECHAZADO, ex.getError());
         assertEquals("Código de GestoPago: 55", ex.getDetalle());
         assertEquals("55", ex.getCodigoProveedor());
-        assertEquals("Texto interno del proveedor", ex.getMensajeProveedor());
         assertEquals(77L, ex.getIdTransaccion());
         verify(transaccionService).revertir(eq(77L), contains("55"));
         verify(transaccionService, never()).confirmar(any(), any());
     }
 
     @Test
-    void pagarServicio_elMensajeDelProveedorSeSaneaAntesDeMostrarse() {
-        SendTxResponse sucia = SendTxResponse.builder().codigo(2)
-                .leyenda("<b>Saldo</b>\r\n  insuficiente\u0000 {x}" + "a".repeat(400)).respuestaCruda("<RESPONSE/>").build();
-        when(gestoPagoTxService.enviarTx(PAYLOAD)).thenReturn(sucia);
+    void pagarServicio_elTextoDelProveedorNuncaLlegaAlCliente() {
+        SendTxResponse tecnica = SendTxResponse.builder().codigo(55)
+                .leyenda("validationCompleted=false, IP=74.220.49.18, validIPS=(83): [163.192.134.186]")
+                .respuestaCruda("<RESPONSE/>").build();
+        when(gestoPagoTxService.enviarTx(PAYLOAD)).thenReturn(tecnica);
 
         PagoException ex = pagarYCapturar();
 
-        assertEquals("02", ex.getCodigoProveedor());
-        assertTrue(ex.getMensajeProveedor().startsWith("Saldo insuficiente x a"));
-        assertFalse(ex.getMensajeProveedor().matches(".*[<>{}\\p{Cntrl}].*"));
-        assertTrue(ex.getMensajeProveedor().length() <= 201);
+        String visible = ex.getMessage() + ex.getDetalle() + ex.getLeyenda() + ex.getUpc();
+        assertFalse(visible.contains("74.220.49.18"), visible);
+        assertFalse(visible.contains("validationCompleted"), visible);
     }
 
     @Test

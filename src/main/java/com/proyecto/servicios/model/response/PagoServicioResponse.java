@@ -34,4 +34,6 @@ public class PagoServicioResponse {
     /** PIN de la tarjeta de regalo (solo en productos que lo devuelven). */
     private String pinProducto;
     private String leyenda;
+    /** Código único de la operación (UPC) enviado a GestoPago. */
+    private String upc;
 }

@@ -2,7 +2,6 @@ package com.proyecto.servicios.service.Impl;
 
 import com.proyecto.servicios.exception.CodigoErrorPago;
 import com.proyecto.servicios.exception.PagoException;
-import com.proyecto.servicios.exception.SugerenciasPago;
 import com.proyecto.servicios.model.EstadoCompra;
 import com.proyecto.servicios.model.gestopago.SendTxResponse;
 import com.proyecto.servicios.model.request.PagoServicioRequest;
@@ -11,12 +10,14 @@ import com.proyecto.servicios.service.GestoPagoTxService;
 import com.proyecto.servicios.service.PagoService;
 import com.proyecto.servicios.service.PagoTransaccionService;
 import com.proyecto.servicios.service.PagoTransaccionService.Reserva;
+import com.proyecto.servicios.service.TextoComprobante;
 import com.proyecto.servicios.service.TxLogService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -53,6 +54,18 @@ public class PagoServiceImpl implements PagoService {
             return respuestaDeRepeticion(request, reserva);
         }
 
+        try {
+            return enviar(request, reserva);
+        } catch (PagoException e) {
+            throw e.conComprobante(reserva.upc(), leyendaProducto(reserva));
+        }
+    }
+
+    private static String leyendaProducto(Reserva reserva) {
+        return reserva.producto() == null ? null : TextoComprobante.limpiar(reserva.producto().getLegend());
+    }
+
+    private PagoServicioResponse enviar(PagoServicioRequest request, Reserva reserva) {
         Long id = reserva.transaccionId();
         SendTxResponse respuesta;
         try {
@@ -86,17 +99,16 @@ public class PagoServiceImpl implements PagoService {
             throw new PagoException(CodigoErrorPago.GESTOPAGO_TIMEOUT, detalleEnRevision(id), id);
         }
         String codigoProveedor = codigo == null ? null : String.format("%02d", codigo);
-        String mensajeProveedor = SugerenciasPago.sanear(respuesta.getLeyenda());
         if (Integer.valueOf(SendTxResponse.CODIGO_DUPLICADO_O_APLICADA).equals(codigo)) {
             transaccionService.revertir(id, "GestoPago: operación aplicada anteriormente (código 06)");
             throw new PagoException(CodigoErrorPago.GESTOPAGO_DUPLICADO, "Código de GestoPago: 06", id,
-                    codigoProveedor, mensajeProveedor);
+                    codigoProveedor);
         }
-        // Rechazo definitivo: se devuelve el saldo y se informa el código, el mensaje del proveedor (saneado) y el folio.
-        // La respuesta completa queda en la bitácora.
+        // Rechazo definitivo: se devuelve el saldo y se informan el código y el folio. El texto del proveedor
+        // (puede traer direcciones IP y datos del dispositivo) queda solo en la bitácora.
         transaccionService.revertir(id, "GestoPago rechazó la transacción (código " + codigoProveedor + ")");
         throw new PagoException(CodigoErrorPago.GESTOPAGO_RECHAZADO, "Código de GestoPago: " + codigoProveedor, id,
-                codigoProveedor, mensajeProveedor);
+                codigoProveedor);
     }
 
     private String detalleEnRevision(Long id) {
@@ -128,7 +140,9 @@ public class PagoServiceImpl implements PagoService {
                 .numAutorizacion(respuesta.getNumAutorizacion())
                 .fecha(respuesta.getFecha())
                 .pinProducto(respuesta.getPin())
-                .leyenda(respuesta.getLeyenda())
+                .upc(reserva.upc())
+                .leyenda(Optional.ofNullable(TextoComprobante.limpiar(respuesta.getLeyenda()))
+                        .orElse(leyendaProducto(reserva)))
                 .build();
     }
 
@@ -149,6 +163,8 @@ public class PagoServiceImpl implements PagoService {
                 .comision(previo.gpComision())
                 .idTxGestoPago(previo.gpIdTx())
                 .numAutorizacion(previo.gpNumAutorizacion())
+                .upc(reserva.upc())
+                .leyenda(leyendaProducto(reserva))
                 .build();
     }
 }

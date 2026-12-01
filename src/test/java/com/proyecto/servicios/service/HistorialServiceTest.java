@@ -65,6 +65,8 @@ class HistorialServiceTest {
         ProductoEntity producto = new ProductoEntity();
         producto.setIdProducto(209);
         producto.setProducto("Telcel $150");
+        producto.setLegend("Aclaraciones al *264");
+        compra.setUpc("12345678901234");
         when(productoRepository.findAllById(any())).thenReturn(List.of(producto));
         when(productoRepository.findById(209)).thenReturn(Optional.of(producto));
     }
@@ -94,6 +96,8 @@ class HistorialServiceTest {
         assertEquals(EstadoCompra.EXITOSA, c.getEstadoCompra());
         assertNull(c.getMotivo());
         assertEquals("GP-1", c.getIdTxGestoPago());
+        assertEquals("12345678901234", c.getUpc());
+        assertEquals("Aclaraciones al *264", c.getLeyenda());
 
         var estatus = estatusCaptor();
         verify(transaccionRepository).buscarHistorial(eq(10L), estatus.capture(), any(), any(), any());
