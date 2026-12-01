@@ -72,6 +72,7 @@ void main() {
     expect(llamadas['/cuentas/pin/cambio/iniciar']!['pinActual'], '1111');
 
     expect(find.text('Paso 2 de 3'), findsOneWidget);
+    expect(find.text('Deben ser 6 dígitos'), findsNothing); // el campo recién mostrado no sale en rojo
     expect(find.textContaining('a***@correo.com'), findsOneWidget);
     expect(find.text('PIN nuevo'), findsNothing); // el campo del PIN nuevo aparece hasta verificar
     await tester.enterText(find.byType(TextFormField), '123456');
@@ -80,6 +81,8 @@ void main() {
     expect(llamadas['/cuentas/pin/cambio/verificar']!['codigo'], '123456');
 
     expect(find.text('Paso 3 de 3'), findsOneWidget);
+    expect(find.text('Deben ser 4 dígitos'), findsNothing);
+    expect(find.text('Los PIN no coinciden'), findsNothing);
     await tester.enterText(find.widgetWithText(TextFormField, 'PIN nuevo'), '2222');
     await tester.enterText(find.widgetWithText(TextFormField, 'Confirma el PIN nuevo'), '2222');
     await tester.tap(find.text('Guardar PIN'));
@@ -114,6 +117,17 @@ void main() {
 
     expect(llamadas['/cuentas/pin/olvide']!['numeroCuenta'], '1234567890129604');
     expect(find.textContaining('Te enviamos un PIN temporal'), findsOneWidget);
+  });
+
+  testWidgets('cambiar contraseña: solo se marca el campo que se está llenando', (tester) async {
+    await _abrir(tester, _sesion(tienePin: true), 'Cambiar contraseña');
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña nueva'), 'debil');
+    await tester.pumpAndSettle();
+
+    expect(find.text('La contraseña no cumple las reglas'), findsOneWidget);
+    expect(find.text('Escribe tu contraseña actual'), findsNothing);
+    expect(find.text('Las contraseñas no coinciden'), findsNothing);
   });
 
   testWidgets('sin PIN se configura directo, sin código por correo', (tester) async {

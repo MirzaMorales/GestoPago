@@ -133,8 +133,6 @@ class _LoginPanelState extends State<LoginPanel> {
   Widget _credenciales(ThemeData t) {
     return Form(
       key: _form,
-      // Validación en tiempo real: el error aparece al escribir, no hasta enviar.
-      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: AutofillGroup(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -150,6 +148,7 @@ class _LoginPanelState extends State<LoginPanel> {
             ],
             const SizedBox(height: 24),
             TextFormField(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               controller: _correo,
               maxLength: 100,
               inputFormatters: [FiltrosEntrada.correo],
@@ -162,6 +161,7 @@ class _LoginPanelState extends State<LoginPanel> {
             ),
             const SizedBox(height: 16),
             TextFormField(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               controller: _password,
               maxLength: FiltrosEntrada.maxPassword,
               inputFormatters: [FiltrosEntrada.sinControl],

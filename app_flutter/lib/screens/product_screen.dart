@@ -210,8 +210,6 @@ class _ProductScreenState extends State<ProductScreen> {
         padding: const EdgeInsets.all(20),
         child: Form(
           key: _form,
-          // Validación en tiempo real: el error aparece al escribir, no hasta enviar.
-          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -219,6 +217,7 @@ class _ProductScreenState extends State<ProductScreen> {
               const SizedBox(height: 16),
               if (p.pideTelefono)
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _referencia,
                   keyboardType: TextInputType.phone,
                   maxLength: 10,
@@ -233,6 +232,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 ),
               if (p.montoLibre) ...[
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _referencia,
                   maxLength: 40,
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]'))],
@@ -245,6 +245,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _monto,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],

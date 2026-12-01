@@ -407,6 +407,9 @@ class _DialogoPinState extends State<_DialogoPin> {
 
   Widget _campoPin(TextEditingController c, String etiqueta, {String? Function(String?)? validator, bool autofocus = true}) {
     return TextFormField(
+      // Cada paso estrena su campo: sin llave heredaría el "ya tocado" del paso anterior y saldría en rojo.
+      key: ObjectKey(c),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       controller: c,
       autofocus: autofocus,
       obscureText: true,
@@ -437,6 +440,8 @@ class _DialogoPinState extends State<_DialogoPin> {
               'Vence en ${((_desafio?.expiraEnSegundos ?? 300) / 60).round()} minutos.'),
           const SizedBox(height: 16),
           TextFormField(
+            key: ObjectKey(_codigo),
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _codigo,
             autofocus: true,
             maxLength: 6,
@@ -483,8 +488,6 @@ class _DialogoPinState extends State<_DialogoPin> {
         constraints: const BoxConstraints(maxWidth: 400),
         child: Form(
           key: _form,
-          // Validación en tiempo real: el error aparece al escribir, no hasta enviar.
-          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -583,13 +586,13 @@ class _DialogoPasswordState extends State<_DialogoPassword> {
         constraints: const BoxConstraints(maxWidth: 420),
         child: Form(
           key: _form,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _actual,
                   obscureText: _ocultar,
                   maxLength: FiltrosEntrada.maxPassword,
@@ -600,6 +603,7 @@ class _DialogoPasswordState extends State<_DialogoPassword> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _nueva,
                   obscureText: _ocultar,
                   maxLength: FiltrosEntrada.maxPassword,
@@ -614,6 +618,7 @@ class _DialogoPasswordState extends State<_DialogoPassword> {
                 ReglasContrasena(valor: _nueva.text),
                 const SizedBox(height: 12),
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _confirma,
                   obscureText: _ocultar,
                   maxLength: FiltrosEntrada.maxPassword,

@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestopago_app/api/api_client.dart';
 import 'package:gestopago_app/screens/auth/auth_common.dart';
 import 'package:gestopago_app/screens/welcome_screen.dart';
 import 'package:gestopago_app/state/session.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 /// Monta el flujo de autenticación tal como aparece dentro del modal / pantalla.
@@ -83,11 +88,87 @@ void main() {
 
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 4 · Contacto'), findsOneWidget);
+    expect(find.text('Paso 2 de 4 · Domicilio'), findsOneWidget);
     // Los datos del paso anterior se conservan al regresar
     await tester.tap(find.text('Atrás'));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
+  });
+
+  testWidgets('registro: los 4 pasos van en orden y el último reúne empleo y acceso', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1800));
+    final rutas = <String>[];
+    final servidor = MockClient((req) async {
+      rutas.add(req.url.path);
+      final datos = req.url.path == '/catalogos/ocupaciones'
+          ? [{'nombre': 'Comerciante', 'grupo': 'Comercio'}]
+          : [{'codigoPostal': '37700', 'colonia': 'Centro', 'municipio': 'San Miguel de Allende', 'estado': 'Guanajuato'}];
+      return http.Response(jsonEncode({'datos': datos}), 200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+    await tester.pumpWidget(_app(Session(client: ApiClient(httpClient: servidor)), ModoAuth.registro));
+    await tester.pumpAndSettle();
+    expect(rutas, ['/catalogos/ocupaciones'], reason: 'el catálogo se adelanta al abrir el registro');
+
+    Finder campo(String etiqueta) => find.widgetWithText(TextFormField, etiqueta);
+    Future<void> escribir(Map<String, String> datos) async {
+      for (final d in datos.entries) {
+        await tester.enterText(campo(d.key), d.value);
+      }
+    }
+
+    Future<void> elegir(String lista, String opcion) async {
+      await tester.tap(find.text(lista));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(opcion).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> continuar() async {
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+    }
+
+    final fecha = '${((DateTime.now().year - 25) % 100).toString().padLeft(2, '0')}0101';
+    await tester.tap(campo('Fecha de nacimiento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').evaluate().isNotEmpty ? find.text('OK') : find.text('ACEPTAR'));
+    await tester.pumpAndSettle();
+    await elegir('Sexo', 'Femenino');
+    await elegir('Estado civil', 'Soltero(a)');
+    await escribir({
+      'Nombre': 'Ana',
+      'Apellido paterno': 'López',
+      'Apellido materno': 'Ruiz',
+      'CURP': 'LORA${fecha}MDFPZNA1',
+      'RFC': 'LORA${fecha}AB1',
+    });
+    await continuar();
+
+    expect(find.text('Paso 2 de 4 · Domicilio'), findsOneWidget);
+    expect(find.text('Este dato es obligatorio'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Código postal'), '37700');
+    await tester.pumpAndSettle();
+    await escribir({'Calle': 'Reforma', 'Número exterior': '16'});
+    await continuar();
+
+    expect(find.text('Paso 3 de 4 · Contacto'), findsOneWidget);
+    expect(find.text('Empresa'), findsNothing);
+    await escribir({'Correo electrónico': 'ana@example.com', 'Teléfono móvil': '5512345678'});
+    await continuar();
+
+    expect(find.text('Paso 4 de 4 · Empleo y acceso'), findsOneWidget);
+    expect(campo('Empresa'), findsOneWidget);
+    expect(campo('Ingreso mensual'), findsOneWidget);
+    expect(campo('Contraseña'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.enterText(campo('Empresa'), 'AC');
+    await tester.pumpAndSettle();
+    expect(find.text('La empresa debe tener al menos 3 caracteres'), findsOneWidget);
+    expect(find.text('Este dato es obligatorio'), findsNothing);
+    expect(find.text('Elige una ocupación de la lista'), findsNothing);
+    expect(find.text('La contraseña no cumple las reglas'), findsNothing);
+    expect(rutas.where((r) => r == '/catalogos/ocupaciones'), hasLength(1));
   });
 
   testWidgets('las reglas de contraseña no aparecen antes del paso de acceso', (tester) async {
