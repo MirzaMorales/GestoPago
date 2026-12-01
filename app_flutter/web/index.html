@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -31,8 +31,18 @@
 
   <title>Pagaki</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0F766E">
+
+  <style>
+    #sin-conexion { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10; width: max-content;
+      max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 20px; background: #7c2d12; color: #fff;
+      font: 13px/1.4 system-ui, sans-serif; text-align: center; pointer-events: none; }
+    #sin-conexion[hidden] { display: none; }
+  </style>
 </head>
 <body>
+  <div id="sin-conexion" role="status" hidden>Sin conexión. Para consultar o comprar necesitas internet.</div>
+  <script src="pwa.js" defer></script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

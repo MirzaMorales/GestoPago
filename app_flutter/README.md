@@ -32,9 +32,16 @@ Otro backend: `--dart-define=API_URL=http://10.0.2.2:8080` (emulador Android con
 ## Compilar
 
 ```bash
-flutter build web --release   # salida en build/web (sitio estático)
+flutter build web --release --no-web-resources-cdn   # salida en build/web (sitio estático)
 flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
 ```
+
+## Aplicación web progresiva (PWA)
+
+- `web/manifest.json`: nombre, iconos y modo `standalone`, para instalarla desde el navegador.
+- `web/sw.js`: guarda los archivos de la web y las tipografías (red primero; copia guardada solo si no hay red).
+  No intercepta la API: los datos de cuenta y los pagos no se guardan.
+- `web/pwa.js`: registra el service worker y muestra el aviso "Sin conexión". `web/offline.html` es el respaldo.
 
 ## Publicar la web en Render (Static Site)
 
