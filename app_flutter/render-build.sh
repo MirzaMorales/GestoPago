@@ -18,4 +18,5 @@ export PATH="${FLUTTER_DIR}/bin:${PATH}"
 flutter config --no-analytics --enable-web >/dev/null
 flutter --version
 flutter pub get
-flutter build web --release --dart-define=API_URL="${API_URL:-https://gestopago-bmb0.onrender.com}"
+# --no-web-resources-cdn: el motor gráfico se publica con la web para que funcione sin conexión.
+flutter build web --release --no-web-resources-cdn --dart-define=API_URL="${API_URL:-https://gestopago-bmb0.onrender.com}"
