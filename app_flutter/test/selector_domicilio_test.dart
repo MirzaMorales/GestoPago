@@ -85,6 +85,59 @@ void main() {
     expect(leer(), isNull);
   });
 
+  testWidgets('con el código postal incompleto dice cuánto falta y no pide elegir colonia', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1200));
+    final llave = GlobalKey<FormState>();
+    final api = _api();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Form(
+            key: llave,
+            child: FormField<Colonia>(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (c) => c == null ? 'Elige tu colonia del catálogo' : null,
+              builder: (campo) => SelectorDomicilio(api: api, errorText: campo.errorText, onChanged: campo.didChange),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final cp = find.widgetWithText(TextField, 'Código postal');
+
+    await tester.enterText(cp, '3770');
+    await tester.pump();
+    expect(find.text('Falta 1 dígito para ver las colonias'), findsOneWidget);
+
+    // Al pulsar Continuar el aviso sigue siendo sobre el código postal.
+    llave.currentState!.validate();
+    await tester.pumpAndSettle(); // la ayuda y el error se cruzan con una animación
+    expect(find.text('Falta 1 dígito para ver las colonias'), findsOneWidget);
+    expect(find.text('Elige tu colonia del catálogo'), findsNothing);
+
+    await tester.enterText(cp, '37700');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(DropdownMenu<Colonia>, 'Colonia'), findsOneWidget);
+    // Ya con la lista a la vista, el aviso de elegir colonia sí tiene sentido.
+    expect(find.text('Elige tu colonia del catálogo'), findsOneWidget);
+  });
+
+  testWidgets('al aparecer la lista no se marca error antes de que se pueda elegir', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1200));
+    var avisos = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(child: SelectorDomicilio(api: _api(), onChanged: (_) => avisos++)),
+      ),
+    ));
+
+    await tester.enterText(find.widgetWithText(TextField, 'Código postal'), '37700');
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(DropdownMenu<Colonia>, 'Colonia'), findsOneWidget);
+    expect(avisos, 0);
+  });
+
   testWidgets('sin código postal: estado → municipio → colonia completa el CP', (tester) async {
     await tester.binding.setSurfaceSize(const Size(600, 1200));
     final leer = await _montar(tester);

@@ -50,9 +50,9 @@ const _pasos = [
       ['domicilio', 'domicilio.calle', 'domicilio.numeroExterior', 'domicilio.numeroInterior',
        'domicilio.colonia', 'domicilio.municipio', 'domicilio.estado', 'domicilio.codigoPostal',
        'domicilio.pais']),
-  _Paso('Contacto', Iconos.contact_mail_outlined, ['correo', 'telefonoMovil', 'telefonoAlternativo']),
-  _Paso('Empleo y acceso', Iconos.work_outline,
-      ['ocupacion', 'empresa', 'ingresoMensual', 'password', 'aceptaTerminos', 'versionTerminos']),
+  _Paso('Contacto', Iconos.contact_mail_outlined,
+      ['correo', 'telefonoMovil', 'telefonoAlternativo', 'ocupacion', 'empresa', 'ingresoMensual']),
+  _Paso('Acceso', Iconos.lock_outline, ['password', 'aceptaTerminos', 'versionTerminos']),
 ];
 
 /// Cada campo se valida por separado, a partir de que el usuario lo toca. Si se activa en el Form completo,
@@ -104,7 +104,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
   @override
   void initState() {
     super.initState();
-    // Se adelanta la consulta para que la lista ya esté al llegar al último paso.
+    // Se adelanta la consulta para que la lista ya esté al llegar al paso de contacto.
     // Si falla, el selector muestra el error y permite reintentar.
     widget.session.api.ocupaciones().ignore();
   }
@@ -423,9 +423,6 @@ class _RegisterPanelState extends State<RegisterPanel> {
               formato: [FilteringTextInputFormatter.digitsOnly],
               validar: validarTelefono),
         ]),
-      ];
-
-  List<Widget> _pasoEmpleo() => [
         FormField<String>(
           autovalidateMode: _alEscribir,
           initialValue: _ocupacion,
@@ -651,7 +648,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
       0 => _pasoPersonal(),
       1 => _pasoDomicilio(),
       2 => _pasoContacto(),
-      _ => [..._pasoEmpleo(), ..._pasoAcceso(t)],
+      _ => _pasoAcceso(t),
     };
 
     return Column(

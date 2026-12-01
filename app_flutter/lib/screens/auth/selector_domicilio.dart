@@ -66,6 +66,8 @@ class _SelectorDomicilioState extends State<SelectorDomicilio> {
   }
 
   void _elegir(Colonia? c) {
+    // Sin cambio no se avisa: si no, el formulario reclama la colonia en cuanto aparece la lista.
+    if (c == _seleccion) return;
     setState(() => _seleccion = c);
     widget.onChanged(c);
   }
@@ -162,6 +164,17 @@ class _SelectorDomicilioState extends State<SelectorDomicilio> {
 
   // ---------- UI ----------
 
+  /// Mientras el código postal está incompleto no hay lista de colonias: se dice cuánto falta para verla.
+  String? get _faltanDigitos {
+    final faltan = 5 - _cp.text.length;
+    if (faltan <= 0) return null;
+    if (faltan == 5) return 'Escribe los 5 dígitos para ver las colonias';
+    return faltan == 1 ? 'Falta 1 dígito para ver las colonias' : 'Faltan $faltan dígitos para ver las colonias';
+  }
+
+  /// Sin lista a la vista, pedir "elige tu colonia" confunde: el aviso va en el código postal.
+  bool get _sinListaPorCp => _modo == _Modo.codigoPostal && _coloniasCp.isEmpty;
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -182,7 +195,7 @@ class _SelectorDomicilioState extends State<SelectorDomicilio> {
         ),
         const SizedBox(height: 14),
         if (_modo == _Modo.codigoPostal) ..._porCodigoPostal(t) else ..._porListas(t),
-        if (widget.errorText != null) ...[
+        if (widget.errorText != null && !_sinListaPorCp) ...[
           const SizedBox(height: 6),
           Text(widget.errorText!, style: TextStyle(color: t.colorScheme.error, fontSize: 12)),
         ],
@@ -201,8 +214,10 @@ class _SelectorDomicilioState extends State<SelectorDomicilio> {
             labelText: 'Código postal',
             counterText: '',
             prefixIcon: const Icon(Iconos.markunread_mailbox_outlined),
-            helperText: _errorCp == null ? 'Escribe los 5 dígitos y elige tu colonia' : null,
-            errorText: _errorCp,
+            helperText: _cp.text.isEmpty
+                ? 'Escribe los 5 dígitos y elige tu colonia'
+                : _faltanDigitos ?? (_buscandoCp ? 'Buscando colonias…' : 'Elige tu colonia'),
+            errorText: _errorCp ?? (widget.errorText != null && _sinListaPorCp ? _faltanDigitos : null),
             suffixIcon: _buscandoCp
                 ? const Padding(
                     padding: EdgeInsets.all(14),
@@ -212,7 +227,7 @@ class _SelectorDomicilioState extends State<SelectorDomicilio> {
           onChanged: (v) {
             if (v.length == 5) {
               _buscarCp();
-            } else if (_coloniasCp.isNotEmpty || _seleccion != null || _errorCp != null) {
+            } else {
               setState(() {
                 _coloniasCp = const [];
                 _errorCp = null;
