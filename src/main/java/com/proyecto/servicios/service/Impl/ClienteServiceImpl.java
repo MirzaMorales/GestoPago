@@ -105,8 +105,8 @@ public class ClienteServiceImpl implements ClienteService {
             throw new RfcDuplicadoException("Ya existe un cliente registrado con el RFC: " + rfc);
         }
 
-        String correo = request.getCorreo().trim().toLowerCase();
-        if (clienteRepository.existsByCorreo(correo) || usuarioRepository.existsByCorreo(correo)) {
+        String correo = normalizar(request.getCorreo());
+        if (correoEnUso(correo)) {
             throw new CorreoDuplicadoException("Ya existe un registro asociado al correo electrónico: " + correo);
         }
 
@@ -150,6 +150,21 @@ public class ClienteServiceImpl implements ClienteService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean correoDisponible(String correo) {
+        return !correoEnUso(normalizar(correo));
+    }
+
+    private static String normalizar(String correo) {
+        return correo.trim().toLowerCase();
+    }
+
+    /** Un correo identifica una sola cuenta: se revisa en clientes y en usuarios (incluye administradores). */
+    private boolean correoEnUso(String correo) {
+        return clienteRepository.existsByCorreo(correo) || usuarioRepository.existsByCorreo(correo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<ClienteResponse> buscarClientesDinamico(BuscaClienteRequest c) {
         List<Cliente> clientes = clienteRepository.findAll(
                 ClienteSpecification.buscarConFiltros(c.getId(), c.getCurp(), c.getRfc(), c.getCorreo(), c.getNombre(),
@@ -178,9 +193,9 @@ public class ClienteServiceImpl implements ClienteService {
         catalogoOcupacion.validar(request.getOcupacion());
 
         // Si el correo cambió, verificar que no esté usado por otro cliente/usuario
-        String nuevoCorreo = request.getCorreo().trim().toLowerCase();
+        String nuevoCorreo = normalizar(request.getCorreo());
         if (!cliente.getCorreo().equalsIgnoreCase(nuevoCorreo)) {
-            if (clienteRepository.existsByCorreo(nuevoCorreo) || usuarioRepository.existsByCorreo(nuevoCorreo)) {
+            if (correoEnUso(nuevoCorreo)) {
                 throw new CorreoDuplicadoException("El correo " + nuevoCorreo + " ya está en uso por otro registro");
             }
             cliente.setCorreo(nuevoCorreo);

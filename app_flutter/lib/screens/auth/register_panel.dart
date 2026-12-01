@@ -74,7 +74,13 @@ class _RegisterPanelState extends State<RegisterPanel> {
   bool _ocultar = true;
   bool _aceptaTerminos = false;
   bool _enviando = false;
+  bool _revisandoCorreo = false;
   String? _error;
+
+  /// Último correo consultado y su resultado, para no preguntar dos veces por el mismo.
+  String? _correoConsultado;
+  bool _correoLibre = true;
+  static const _correoRepetido = 'Este correo ya tiene una cuenta';
 
   TextEditingController _ctl(String campo, [String? inicial]) =>
       _c.putIfAbsent(campo, () => TextEditingController(text: inicial));
@@ -111,13 +117,43 @@ class _RegisterPanelState extends State<RegisterPanel> {
 
   // ---------- Navegación ----------
 
-  void _siguiente() {
+  Future<void> _siguiente() async {
+    if (_revisandoCorreo) return;
     if (!(_forms[_paso].currentState?.validate() ?? false)) return;
+    if (_pasos[_paso].campos.contains('correo')) {
+      final paso = _paso;
+      setState(() => _revisandoCorreo = true);
+      final libre = await _revisarCorreo();
+      if (!mounted) return;
+      setState(() => _revisandoCorreo = false);
+      // Si mientras se consultaba el usuario regresó, no se le adelanta de paso.
+      if (!libre || _paso != paso) return;
+    }
     if (_paso < _pasos.length - 1) {
       setState(() => _paso++);
     } else {
       _enviar();
     }
+  }
+
+  /// Marca el campo si el correo ya tiene una cuenta. Si la consulta falla se deja continuar:
+  /// el servidor vuelve a validarlo al crear la cuenta.
+  Future<bool> _revisarCorreo() async {
+    final correo = _v('correo').toLowerCase();
+    if (validarCorreo(correo) != null) return true;
+    if (correo != _correoConsultado) {
+      try {
+        _correoLibre = await widget.session.api.correoDisponible(correo);
+        _correoConsultado = correo;
+      } on ApiException {
+        return true;
+      }
+    }
+    // El usuario pudo cambiar el texto o cerrar el formulario mientras llegaba la respuesta.
+    if (!mounted || _v('correo').toLowerCase() != correo) return false;
+    final libre = correo != _correoConsultado || _correoLibre;
+    if (!libre) setState(() => _errServidor['correo'] = _correoRepetido);
+    return libre;
   }
 
   void _anterior() {
@@ -193,7 +229,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
       final m = e.mensaje.toLowerCase();
       if (m.contains('curp')) errores['curp'] = 'Esta CURP ya está registrada';
       if (m.contains('rfc')) errores['rfc'] = 'Este RFC ya está registrado';
-      if (m.contains('correo')) errores['correo'] = 'Este correo ya tiene una cuenta';
+      if (m.contains('correo')) errores['correo'] = _correoRepetido;
     } else if (e.mensaje.contains('mayor de edad')) {
       errores['fechaNacimiento'] = e.mensaje;
     } else if (e.mensaje.contains('código postal')) {
@@ -399,15 +435,23 @@ class _RegisterPanelState extends State<RegisterPanel> {
       ];
 
   List<Widget> _pasoContacto() => [
-        _campo('correo', 'Correo electrónico',
-            formato: [FiltrosEntrada.correo],
-            maxLength: 100,
-            icono: Iconos.mail_outline,
-            teclado: TextInputType.emailAddress,
-            mayusculas: TextCapitalization.none,
-            autofill: const [AutofillHints.email],
-            ayuda: 'Aquí recibirás tus códigos de verificación',
-            validar: (s) => validarCorreo(s)),
+        // Al salir del campo se avisa si el correo ya tiene una cuenta.
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (conFoco) {
+            if (!conFoco) _revisarCorreo();
+          },
+          child: _campo('correo', 'Correo electrónico',
+              formato: [FiltrosEntrada.correo],
+              maxLength: 100,
+              icono: Iconos.mail_outline,
+              teclado: TextInputType.emailAddress,
+              mayusculas: TextCapitalization.none,
+              autofill: const [AutofillHints.email],
+              ayuda: 'Aquí recibirás tus códigos de verificación',
+              validar: (s) => validarCorreo(s)),
+        ),
         _fila([
           _campo('telefonoMovil', 'Teléfono móvil',
               icono: Iconos.smartphone,
@@ -696,7 +740,7 @@ class _RegisterPanelState extends State<RegisterPanel> {
             Expanded(
               child: BotonPrincipal(
                 texto: ultimo ? 'Crear cuenta' : 'Continuar',
-                cargando: _enviando,
+                cargando: _enviando || _revisandoCorreo,
                 onPressed: _siguiente,
               ),
             ),

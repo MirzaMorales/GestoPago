@@ -237,6 +237,27 @@ class ClienteServiceTest {
     }
 
     @Test
+    void testRegistrarClienteConCorreoDeOtraCuentaNoSeGuarda() {
+        // Basta con que exista como usuario (por ejemplo, un administrador sin registro de cliente).
+        request.setCorreo("  Repetido@Example.COM ");
+        when(usuarioRepository.existsByCorreo("repetido@example.com")).thenReturn(true);
+
+        assertThrows(com.proyecto.servicios.exception.CorreoDuplicadoException.class,
+                () -> clienteService.registrarCliente(request));
+
+        verify(clienteRepository, never()).save(any());
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void testCorreoDisponibleIgnoraMayusculasYEspacios() {
+        when(clienteRepository.existsByCorreo("ana@example.com")).thenReturn(true);
+
+        assertFalse(clienteService.correoDisponible(" ANA@Example.com "));
+        assertTrue(clienteService.correoDisponible("nuevo@example.com"));
+    }
+
+    @Test
     void testDarDeBajaLogicaClienteDisablesUserAndAccounts() {
         Usuario usuarioMock = Usuario.builder().id(5L).activo(true).build();
         Cuenta cuentaMock = Cuenta.builder().estatus(com.proyecto.servicios.entity.EstatusCuenta.ACTIVA).build();

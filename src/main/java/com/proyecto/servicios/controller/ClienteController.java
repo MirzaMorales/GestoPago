@@ -17,6 +17,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.proyecto.servicios.model.request.CorreoRequest;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/clientes")
@@ -30,6 +32,19 @@ public class ClienteController {
         ClienteResponse response = clienteService.registrarCliente(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(GenericResponse.ok(HttpStatus.CREATED, "Cliente registrado correctamente", response));
+    }
+
+    /**
+     * Permite avisar en el formulario de registro, antes de enviarlo, que el correo ya tiene una cuenta.
+     * Es público y con límite propio por IP; el registro vuelve a validarlo al guardar.
+     */
+    @PostMapping("/correo-disponible")
+    public ResponseEntity<GenericResponse<Map<String, Boolean>>> correoDisponible(
+            @Valid @RequestBody CorreoRequest request) {
+        boolean disponible = clienteService.correoDisponible(request.getCorreo());
+        return ResponseEntity.ok(GenericResponse.ok(HttpStatus.OK,
+                disponible ? "El correo está disponible" : "Este correo ya tiene una cuenta",
+                Map.of("disponible", disponible)));
     }
 
     /**

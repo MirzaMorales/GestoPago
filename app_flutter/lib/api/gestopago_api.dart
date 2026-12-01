@@ -46,6 +46,10 @@ class GestoPagoApi {
     return null;
   }
 
+  /// false si el correo ya tiene una cuenta (consulta pública previa al registro).
+  Future<bool> correoDisponible(String correo) async =>
+      _datos(await client.post('/clientes/correo-disponible', {'correo': correo}))['disponible'] != false;
+
   // ---------- Catálogo de domicilios (SEPOMEX, público) ----------
 
   List<dynamic> _lista(dynamic json) => (json is Map && json['datos'] is List) ? json['datos'] as List : const [];

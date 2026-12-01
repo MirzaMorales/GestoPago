@@ -20,6 +20,42 @@ Widget _app(Session s, ModoAuth modo) => MaterialApp(
       ),
     );
 
+/// Llena los pasos 1 y 2 con datos válidos para llegar al de contacto.
+Future<void> _hastaContacto(WidgetTester tester) async {
+  Finder campo(String etiqueta) => find.widgetWithText(TextFormField, etiqueta);
+  Future<void> elegir(String lista, String opcion) async {
+    await tester.tap(find.text(lista));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(opcion).last);
+    await tester.pumpAndSettle();
+  }
+
+  final fecha = '${((DateTime.now().year - 25) % 100).toString().padLeft(2, '0')}0101';
+  await tester.tap(campo('Fecha de nacimiento'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK').evaluate().isNotEmpty ? find.text('OK') : find.text('ACEPTAR'));
+  await tester.pumpAndSettle();
+  await elegir('Sexo', 'Femenino');
+  await elegir('Estado civil', 'Soltero(a)');
+  for (final d in {
+    'Nombre': 'Ana',
+    'Apellido paterno': 'López',
+    'Apellido materno': 'Ruiz',
+    'CURP': 'LORA${fecha}MDFPZNA1',
+    'RFC': 'LORA${fecha}AB1',
+  }.entries) {
+    await tester.enterText(campo(d.key), d.value);
+  }
+  await tester.tap(find.text('Continuar'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.widgetWithText(TextField, 'Código postal'), '37700');
+  await tester.pumpAndSettle();
+  await tester.enterText(campo('Calle'), 'Reforma');
+  await tester.enterText(campo('Número exterior'), '16');
+  await tester.tap(find.text('Continuar'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('es_MX'));
 
@@ -175,6 +211,54 @@ void main() {
     expect(campo('Contraseña'), findsOneWidget);
     expect(campo('Empresa'), findsNothing);
     expect(rutas.where((r) => r == '/catalogos/ocupaciones'), hasLength(1));
+  });
+
+  testWidgets('registro: un correo con cuenta se marca en su campo y no deja avanzar', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1800));
+    final consultas = <String>[];
+    final servidor = MockClient((req) async {
+      Object datos = <Object>[];
+      if (req.url.path == '/clientes/correo-disponible') {
+        final correo = (jsonDecode(req.body) as Map)['correo'] as String;
+        consultas.add(correo);
+        datos = {'disponible': correo != 'repetido@example.com'};
+      } else if (req.url.path == '/catalogos/ocupaciones') {
+        datos = [{'nombre': 'Comerciante', 'grupo': 'Comercio'}];
+      } else if (req.url.path.startsWith('/catalogos/codigos-postales')) {
+        datos = [{'codigoPostal': '37700', 'colonia': 'Centro', 'municipio': 'San Miguel de Allende', 'estado': 'Guanajuato'}];
+      }
+      return http.Response(jsonEncode({'datos': datos}), 200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+    await tester.pumpWidget(_app(Session(client: ApiClient(httpClient: servidor)), ModoAuth.registro));
+    await tester.pumpAndSettle();
+    await _hastaContacto(tester);
+
+    Finder campo(String etiqueta) => find.widgetWithText(TextFormField, etiqueta);
+    await tester.enterText(campo('Correo electrónico'), 'Repetido@example.com');
+    await tester.enterText(campo('Teléfono móvil'), '5512345678'); // al salir del correo se consulta
+    await tester.pumpAndSettle();
+    expect(find.text('Este correo ya tiene una cuenta'), findsOneWidget);
+    expect(consultas, ['repetido@example.com']);
+
+    await tester.enterText(campo('Empresa'), 'ACME');
+    await tester.enterText(campo('Ingreso mensual'), '15000');
+    await tester.tap(find.widgetWithText(DropdownMenu<String>, 'Ocupación'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comerciante').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paso 3 de 4 · Contacto'), findsOneWidget);
+    expect(consultas, hasLength(1), reason: 'el mismo correo no se vuelve a consultar');
+
+    await tester.enterText(campo('Correo electrónico'), 'nuevo@example.com');
+    await tester.pumpAndSettle();
+    expect(find.text('Este correo ya tiene una cuenta'), findsNothing);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paso 4 de 4 · Acceso'), findsOneWidget);
+    expect(consultas.last, 'nuevo@example.com');
   });
 
   testWidgets('las reglas de contraseña no aparecen antes del paso de acceso', (tester) async {

@@ -131,6 +131,21 @@ class FiltrosSeguridadTest {
     }
 
     @Test
+    void consultarCorreosTieneUnLimiteCorto() throws Exception {
+        when(valores.increment(contains("limite:correo:"))).thenReturn(30L, 31L);
+
+        var permitido = new MockFilterChain();
+        limitador().doFilter(new MockHttpServletRequest("POST", "/clientes/correo-disponible"),
+                new MockHttpServletResponse(), permitido);
+        assertNotNull(permitido.getRequest());
+
+        var bloqueado = new MockHttpServletResponse();
+        limitador().doFilter(new MockHttpServletRequest("POST", "/clientes/correo-disponible"), bloqueado,
+                new MockFilterChain());
+        assertEquals(429, bloqueado.getStatus());
+    }
+
+    @Test
     void siRedisFallaNoSeBloqueaElServicio() throws Exception {
         when(valores.increment(anyString())).thenThrow(new IllegalStateException("redis caído"));
         var cadena = new MockFilterChain();
